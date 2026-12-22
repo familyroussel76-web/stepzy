@@ -1,0 +1,22 @@
+name: Publier la fonction Stepzy
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Identifiant du projet Supabase
+        required: true
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Publier le serveur
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT: ${{ inputs.ref }}
+        run: supabase functions deploy stepzy --project-ref "$PROJECT" --no-verify-jwt
