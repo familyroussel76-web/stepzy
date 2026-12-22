@@ -1,0 +1,3 @@
+project_id = "stepzy"
+[functions.stepzy]
+verify_jwt = false
