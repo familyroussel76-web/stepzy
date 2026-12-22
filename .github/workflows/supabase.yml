@@ -19,4 +19,4 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT: ${{ inputs.ref }}
-        run: supabase functions deploy stepzy --project-ref "$PROJECT" --no-verify-jwt
+        run: supabase functions deploy stepzy --remote="$PROJECT" --no-verify-jwt --yes
