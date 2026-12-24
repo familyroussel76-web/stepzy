@@ -2,15 +2,6 @@ name: Android Stepzy Club
 
 on:
   workflow_dispatch:
-    inputs:
-      site:
-        description: URL du jeu Stepzy
-        required: true
-        default: 'https://familyroussel76-web.github.io/stepzy/'
-      supabase:
-        description: URL du projet Supabase
-        required: true
-        default: 'https://omovflwchivbvxtahnlw.supabase.co'
 
 permissions:
   contents: read
@@ -20,48 +11,41 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Recuperation du projet Stepzy
+      - name: Recuperation du projet
         uses: actions/checkout@v4
 
-      - name: Installation de Java 17
+      - name: Installation Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Installation de Gradle
+      - name: Installation Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
 
-      - name: Installation du SDK Android
+      - name: Installation Android
         uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools'
 
-      - name: Installation des composants Android
-        run: |
-          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - name: Installation des composants
+        run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
 
-      - name: Configuration de Stepzy
-        env:
-          SITE: ${{ inputs.site }}
-          BASE: ${{ inputs.supabase }}
-        run: |
-          python3 configure_android.py
+      - name: Integration de Stepzy V8
+        run: python3 configure_android.py
 
-      - name: Compilation de l'application Android
-        run: |
-          gradle -p android --no-daemon :app:assembleDebug --stacktrace
+      - name: Compilation APK
+        run: gradle -p android --no-daemon :app:assembleDebug --stacktrace
 
-      - name: Renommage de l'APK
-        run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk Stepzy.apk
+      - name: Renommage APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Stepzy.apk
 
-      - name: Mise a disposition de Stepzy
+      - name: Telechargement APK
         uses: actions/upload-artifact@v4
         with:
-          name: Stepzy-Android
+          name: Stepzy-V8-Android
           path: Stepzy.apk
           if-no-files-found: error
           retention-days: 30
