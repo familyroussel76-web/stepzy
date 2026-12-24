@@ -27,7 +27,6 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 object Sync {
-    const val SITE = "https://example.invalid/"
     private const val JOB = "stepzy-daily-steps"
     const val BACKGROUND = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
     val STEPS = HealthPermission.getReadPermission(StepsRecord::class)
@@ -82,7 +81,7 @@ object Sync {
         status(c, if (forget) "Clé oubliée. Synchronisation arrêtée." else "Synchronisation en pause.")
     }
     suspend fun send(c: Context, background: Boolean): Boolean = withContext(Dispatchers.IO) {
-        val tok = token(c) ?: throw IllegalStateException("Colle d’abord ta clé Stepzy.")
+        val tok = token(c) ?: throw IllegalStateException("Reconnecte tes pas.")
         check(available(c)) { "Santé Connect absent ou à mettre à jour." }
         val hc = HealthConnectClient.getOrCreate(c)
         val granted = hc.permissionController.getGrantedPermissions()
@@ -101,8 +100,9 @@ object Sync {
         check(steps in 0L..100000L) { "Total hors limites." }
         // Refuse to send after midnight; the server also validates the date.
         check(Instant.now().atZone(zone).toLocalDate() == date) { "Nouvelle journée : réessaie." }
+        if (token(c) != tok) return@withContext false
         if (background && !prefs(c).getBoolean("active", false)) return@withContext false
-        val conn = URL("https://example.invalid/functions/v1/stepzy").openConnection() as HttpURLConnection
+        val conn = URL("https://omovflwchivbvxtahnlw.supabase.co/functions/v1/stepzy").openConnection() as HttpURLConnection
         try {
             conn.requestMethod = "POST"
             conn.instanceFollowRedirects = false
