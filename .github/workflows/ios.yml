@@ -1,0 +1,34 @@
+name: Stepzy iPhone V8
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+
+    steps:
+      - name: Recuperation du projet
+        uses: actions/checkout@v4
+
+      - name: Installation XcodeGen
+        run: brew install xcodegen
+
+      - name: Creation du projet iPhone
+        run: xcodegen generate
+
+      - name: Compilation iOS
+        run: |
+          xcodebuild \
+            -project Stepzy.xcodeproj \
+            -scheme Stepzy \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath out \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Verification de Stepzy
+        run: test -f out/Build/Products/Debug-iphoneos/Stepzy.app/docs/index.html
