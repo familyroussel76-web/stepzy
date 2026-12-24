@@ -1,33 +1,26 @@
-# Stepzy V7 • GitHub Pages + Supabase
+# Stepzy V8 • Version de développement
 
-Cette édition est indépendante de la V6. Elle démarre sans joueur. Les connexions ChatGPT, identifiants, clés santé, soldes et amitiés de la V6 ne sont pas importés. Garder la V6 disponible pendant les essais. Aucun secret serveur dans docs.
+Le jeu web et les comptes de la V7 restent en place. Les applications embarquent le jeu et utilisent deux modules natifs pour les pas. Le serveur et le schéma restent inchangés. Ne relance pas le script SQL. La configuration publique vise ton projet Stepzy existant. Les essais connectés impactent donc les vrais scores. Utilise un compte de test.
 
-## 1. Créer le club
-- Créer un projet Supabase dédié. Dans SQL Editor exécuter une seule fois le contenu de supabase/migrations/20261221000000_stepzy.sql. Les tables se trouvent dans le schéma privé stepzy, à laisser hors des schémas exposés par la Data API.
-- Dans docs/config.js remplacer l’URL par celle du projet sans slash final et CLE_PUBLIQUE par sa clé **publishable** (sb_publishable_…). Ne jamais y mettre le mot de passe de la base, une clé secrète ou service_role.
-- Créer un dépôt GitHub nommé stepzy. Envoyer le contenu du dossier Stepzy à sa racine, y compris .github. GitHub Desktop permet d’inclure les fichiers cachés.
-- Dans Settings → Pages, choisir Deploy from a branch, main, /docs. L’adresse usuelle est https://TON-COMPTE.github.io/stepzy/. Utiliser l’adresse affichée par GitHub avec son slash final.
-- Dans Authentication → URL Configuration de Supabase, mettre cette adresse comme Site URL et dans Redirect URLs. Activer le fournisseur Email, les inscriptions et la confirmation de l’adresse. Pour un groupe, configurer un SMTP capable d’envoyer aux destinataires externes. Le formulaire propose aussi la réinitialisation du mot de passe.
+## Depuis Windows
 
-## 2. Publier le serveur
-Dans le dépôt, Settings → Secrets and variables → Actions → New repository secret, ajouter SUPABASE_ACCESS_TOKEN (jeton de gestion créé dans les réglages du compte Supabase). Ne jamais le mettre dans le code ou le chat. Actions → Publier la fonction Stepzy → Run workflow, saisir uniquement la référence du projet (partie avant .supabase.co). Retirer le secret après publication si souhaité. Autre possibilité depuis la racine avec la CLI Supabase connectée :
-```
-supabase functions deploy stepzy --project-ref REFERENCE --no-verify-jwt
-```
-La fonction vérifie elle-même chaque session avec Supabase Auth. Les clés personnelles de synchronisation sont limitées aux pas. Les secrets serveur SUPABASE_URL, SUPABASE_ANON_KEY et SUPABASE_DB_URL doivent être disponibles dans l’environnement de la fonction. Les actions d’écriture sont sérialisées pour ce petit club.
+1. Décompresse le ZIP. Dans GitHub Desktop, clone le dépôt existant et crée une branche stepzy-v8 depuis main. Copie le contenu du dossier Stepzy à la racine du clone, y compris .github. Contrôle les différences avec la version déployée avant de fusionner. La base du paquet est le ZIP V7 avec les corrections des workflows de cette conversation. Conserve les éventuels changements ultérieurs du dépôt.
+2. Pour ne pas toucher au site en production, utilise d’abord un dépôt privé de test avec ces fichiers sur main. Les workflows manuels doivent exister sur la branche par défaut. Vérifie ton quota GitHub Actions avant les builds macOS.
+3. Dans Actions, lance Stepzy iPhone puis Run workflow. Cette tâche génère le projet Xcode, compile sans signature et contrôle la présence du jeu. Elle ne produit pas de fichier installable sur iPhone.
+4. Dans Actions, lance Android Stepzy Club. Télécharge Stepzy-Android et extrais Stepzy.apk. Il s’agit d’un APK de test avec une signature temporaire. Si une ancienne signature est incompatible, vérifie tes identifiants avant toute désinstallation. Les réglages locaux seront perdus.
+5. Les workflows mobiles embarquent docs. Pour mettre à jour le jeu dans les applications, recompile-les. Le workflow Supabase est inutile pour cette mise à jour.
 
-## 3. Devenir administrateur
-Créer son propre compte sur le site, confirmer l’e-mail et créer son personnage. Dans Supabase → Authentication → Users, copier son propre UID et vérifier son adresse. Dans SQL Editor, remplacer TON-UID et exécuter :
-```sql
-insert into stepzy.admins(id) values ('TON-UID'::uuid) on conflict do nothing;
-```
-Actualiser Stepzy. Le premier inscrit ne reçoit aucun droit automatiquement. Pour retirer le rôle, exécuter DELETE FROM stepzy.admins WHERE id='TON-UID'::uuid; avec l’UID correct. Depuis Admin, gérer les profils de jeu, les suspensions et les défis avec objectif et récompense. Les mots de passe restent gérés par Supabase Auth.
+## iPhone
 
-## 4. Compter les pas
-- iPhone : recréer la clé Apple dans le jeu, suivre le guide et remplacer l’URL dans Raccourcis. Le corps JSON contient action health-sync, date yyyy-MM-dd et total numérique. Utiliser Authorization avec la valeur complète copiée. L’automatisation dépend des horaires choisis.
-- Android : l’ancien APK envoie les pas à la V6. Dans Actions → Android Stepzy Club → Run workflow saisir le lien Pages et l’URL Supabase. Télécharger le résultat Stepzy-Club-Android-test, décompresser, tester puis partager app-debug.apk avec ses amis. C’est une version de test avec une signature temporaire. Une nouvelle compilation peut nécessiter la désinstallation du module de test précédent. Prévoir une clé de signature durable pour une diffusion publique.
-- Ouvrir Stepzy Club, copier sa propre clé depuis Connecter Android dans le jeu puis autoriser les pas et la lecture en arrière-plan. Activer la synchronisation, vérifier le premier envoi puis marcher jeu fermé. Comparer les totaux après le prochain envoi. Santé Connect doit être alimenté et compatible. Android peut retarder les tâches périodiques de 15 minutes. Un arrêt forcé peut les interrompre. Vérifier le total avant minuit à Paris, les pas tardifs de la veille ne sont pas repris. Les sources de pas ne sont pas certifiées.
-- Les amis acceptés peuvent voir les scores, les admins gèrent les profils de jeu. Déconnecter les clés inutilisées et informer les joueurs avant le partage. Pour une suppression de compte, traiter également les données du joueur dans le schéma stepzy.
+Sur un Mac avec Xcode, installe XcodeGen, lance xcodegen generate à la racine et ouvre Stepzy.xcodeproj. Choisis ton équipe Apple et un identifiant disponible (fr.stepzy.club est proposé). Vérifie les capacités HealthKit et Background Delivery, la signature et le profil. Teste sur un iPhone physique sous iOS 16 ou plus récent. Pour une diffusion TestFlight, il reste à configurer le programme développeur Apple, les icônes de distribution, la confidentialité, App Store Connect, l’archivage signé et le dépôt du build. Aucun certificat ni secret de signature n’est fourni. Depuis Windows, la distribution nécessitera un Mac ou un processus macOS signé à configurer.
 
-## 5. Contrôles
-Avec Node 22 ou supérieur, npm install puis npm test depuis la racine. Le test utilise PostgreSQL local via PGlite. Sur le site publié, essayer deux comptes, le code ami, un duel, un défi admin puis un envoi répété. Vérifier que les pièces ne sont créditées qu’une fois et que le menu Admin est absent du second compte. Les comptes et appareils réels restent à tester.
+## Parcours joueur et vérification
+
+- Dans l’application mobile, connecte ton compte, puis Accueil → Connecter mes pas → Autoriser mes pas. Accepte la lecture des pas. Sur Android, accepte aussi la lecture en arrière-plan si disponible. Santé Connect doit être alimenté. Sur iPhone, la demande HealthKit peut réussir sans que la lecture soit accordée. En cas de total absent, vérifie l’accès dans Santé.
+- La date de Paris et le total quotidien sont envoyés à Stepzy. Le classement est partagé avec les amis acceptés. Une connexion remplace la précédente, y compris un ancien raccourci. Arrête les anciennes automatisations. La déconnexion du compte supprime la liaison locale. Pour révoquer aussi la clé serveur, utilise Arrêter en ligne avant la déconnexion.
+- Compare avec Santé après une marche, puis appuie deux fois sur Actualiser mes pas. Vérifie que le même total ne double pas les gains. Teste le refus, la reprise après une coupure, le changement de compte, le retrait de permission et l’arrêt. Vérifie aussi les amis, défis et droits Admin avec deux comptes.
+- Laisse le téléphone fonctionner normalement sans forcer l’arrêt. Contrôle depuis un autre appareil si le score évolue en arrière-plan. Les horaires restent décidés par le système. Un iPhone verrouillé peut différer la lecture. Rouvre avant minuit à Paris, car le serveur V7 ne reprend pas les pas de la veille. Les liens de confirmation et de récupération ouvrent le site configuré dans Supabase, encore à l’adresse provisoire. Safari seul garde la méthode V7.
+
+## Contrôles
+
+Node 22 ou supérieur. Lance npm install puis npm test. Les tests mobile.mjs simulent les échanges avec les deux modules. Ils ne valident ni la compilation native ni les autorisations réelles.

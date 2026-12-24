@@ -1,0 +1,28 @@
+name: Stepzy
+targets:
+  Stepzy:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - ios/Stepzy.swift
+      - path: docs
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.stepzy.club
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.8.0"
+        CURRENT_PROJECT_VERSION: "8"
+    info:
+      path: ios/Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSHealthShareUsageDescription: Stepzy lit tes pas pour mettre à jour ton objectif quotidien et ton score avec tes amis.
+    entitlements:
+      path: ios/Stepzy.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.background-delivery: true
