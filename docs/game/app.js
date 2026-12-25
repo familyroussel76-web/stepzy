@@ -1,5 +1,5 @@
 "use strict";
-const edition='V11 · '+(deviceSteps==='apple'?'iOS':deviceSteps==='android'?'Android':'Web');
+const edition='V12 · '+(deviceSteps==='apple'?'iOS':deviceSteps==='android'?'Android':'Web');
 function editionLine(){
  return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px"><span style="display:inline-block;background:#ede8ff;color:#5233ae;font:700 12px/1.5 system-ui;border-radius:20px;padding:3px 10px;white-space:nowrap">'+edition+'</span>'+(page==='home'?'<button type="button" class="link" style="font-size:13px;padding:4px" data-action="show-steps">Mes pas ↓</button>':'')+'</div>';
 }
@@ -47,10 +47,41 @@ const formButtons=(label='Enregistrer')=>'<div class="modal-actions"><button cla
 function profileModal(){openModal('<h2>Mon profil</h2><form id="profile-form"><label class="field-label" for="profile-name">Ton pseudo</label><input id="profile-name" required minlength="2" maxlength="20" value="'+esc(state.name)+'"><label class="field-label" for="profile-gender">Personnage</label><select id="profile-gender">'+sexOptions(state.gender)+'</select>'+formButtons()+'</form>')}
 function goalModal(){openModal('<h2>Mon objectif</h2><form id="goal-form"><label class="field-label">Nombre de pas quotidien</label><input id="goal-value" type="number" min="100" max="100000" step="100" required value="'+state.goal+'">'+formButtons()+'</form>')}
 function worldModal(){openModal('<h2>Choisis ton univers</h2>'+worlds()+'<div class="modal-actions"><button class="btn outline" data-action="close">Fermer</button></div>')}
+const defaultShortcut='Stepzy – mes pas';
+function shortcutName(){
+ try{return localStorage.getItem('stepzy.shortcut.'+state.code)||defaultShortcut}catch{return defaultShortcut}
+}
+function shortcutSettings(){
+ openModal('<h2>Mon raccourci Santé</h2><p>Si tu as déjà un raccourci qui envoie tes pas à Stepzy, indique son nom exact.</p><input id="shortcut-name" style="width:100%;padding:12px;font-size:16px" value="'+esc(shortcutName())+'"><div class="modal-actions"><button class="btn primary" data-action="save-name">Enregistrer</button><button class="btn outline" data-action="sync-guide">Configurer la liaison</button><button class="btn outline" data-action="close">Fermer</button></div>')
+}
+let lastAttempt=null;
+function launchSteps(){
+ lastAttempt={time:Date.now(),before:state.lastSync,code:state.code};
+ location.href='shortcuts://run-shortcut?name='+encodeURIComponent(shortcutName())
+}
+async function checkSteps(){
+ if(!lastAttempt||document.hidden)return;
+ const attempt=lastAttempt;lastAttempt=null;
+ if(attempt.code!==state?.code)return;
+ await refresh(true);
+ if(state?.lastSync===attempt.before&&Date.now()-attempt.time<120000){
+  await new Promise(resolve=>setTimeout(resolve,2200));await refresh(true)
+ }
+ if(attempt.code===state?.code)toast(state.lastSync&&state.lastSync!==attempt.before?'Nouvel envoi reçu · '+fmt(state.steps)+' pas':'Aucun nouvel envoi détecté. Vérifie ton raccourci.')
+}
+document.addEventListener('visibilitychange',checkSteps);
+window.addEventListener?.('pageshow',checkSteps);
+window.addEventListener?.('focus',checkSteps);
+function iphoneSteps(status){
+ const linked=snapshot.syncProvider==='apple'&&snapshot.syncConnected;
+ const button=linked?'<button class="btn primary full" data-action="run-steps">Synchroniser mes pas</button>':'<button class="btn primary full" data-action="sync-guide">Configurer Apple Santé</button>';
+ return '<div class="sync-panel"><strong>👟 Mes pas · iPhone</strong><p>'+esc(status)+'</p>'+button+'<p class="sub">'+(linked?'Lance « '+esc(shortcutName())+' ». Reviens ici après son exécution.':'Un raccourci Apple Santé est nécessaire la première fois.')+'</p>'+(linked?'<button class="link" data-action="name-steps">Mon raccourci et ses réglages</button>':'')+'</div>'
+}
+
 function syncPanel(){
  const current=state.stepSourceDay===state.day;
  let status=current&&state.lastSync?'Dernier envoi : '+new Date(state.lastSync).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(state.stepSource==='apple-shortcuts'?' · Apple Santé (Raccourcis)':state.stepSource==='android-health'?' · Santé Connect Android':' · Capteur web'):'Pas de synchronisation aujourd’hui.';
- if(window.nativePanel)return window.nativePanel(status);
+ if(window.nativePanel)return window.nativePanel(status);if(isIOS)return iphoneSteps(status);
  return '<div class="sync-panel"><div class="sync-head"><span class="sync-icon">👟</span><div><strong>Synchroniser mes pas</strong><small>'+esc(status)+'</small></div><span class="pill '+(current?'sync-ok':'')+'">'+(current?'À jour':'À configurer')+'</span></div><div class="sync-buttons"><button class="btn primary" data-action="sync-guide">'+(snapshot.syncProvider==='apple'?' Raccourci Apple Santé':' Connecter Apple Santé')+'</button><button class="btn outline" data-action="android-guide">📱 '+(snapshot.syncProvider==='android'?'Santé Connect lié':'Connecter Android')+'</button>'+(isAndroid&&!snapshot.syncConnected?'<button class="btn outline" data-action="sensor">'+(sensorOn?'⏹ Arrêter le capteur':'📱 Capteur Android')+'</button>':'')+'</div><small class="sub">'+(isAndroid?'Le capteur web estime les pas pendant que le jeu reste ouvert. Pour lire le total du jour, ouvre l’application Android et touche « Connecter mes pas ».':isIOS?'Sur le web, Apple Santé nécessite un raccourci. Si tu en as déjà un, lance-le puis actualise le jeu.':'Synchronise tes pas depuis ton téléphone. Tu retrouveras le total sur cet ordinateur avec le même compte.')+'</small></div>';
 }
 let visibleToken='',syncMode='apple';
@@ -84,6 +115,10 @@ if(d.action==='logout'){logout();return}if(d.nav){go(d.nav);return}if(d.shopTab)
 if(d.friendAccept){action('friend-respond',{friendship:d.friendAccept,accept:true});return}if(d.friendDecline){action('friend-respond',{friendship:d.friendDecline,accept:false});return}if(d.remove){openModal('<h2>Retirer cet ami ?</h2><p>Son score ne sera plus dans ton classement.</p><div class="modal-actions"><button class="btn outline" data-action="close">Annuler</button><button class="btn danger" data-confirm-remove="'+d.remove+'">Retirer</button></div>');return}if(d.confirmRemove){action('friend-remove',{code:d.confirmRemove});return}if(d.duel){go('challenges');setTimeout(()=>{if($('#duel-friend'))$('#duel-friend').value=d.duel},300);return}if(d.duelAccept){action('duel-respond',{duel:d.duelAccept,accept:true});return}if(d.duelDecline){action('duel-respond',{duel:d.duelDecline,accept:false});return}if(d.duelClaim){action('duel-claim',{duel:d.duelClaim});return}
 if(d.missionClaim){action('mission-claim',{mission:d.missionClaim});return}if(d.adminMissionCancel){openModal('<h2>Annuler ce défi ?</h2><p>Le joueur ne pourra plus réclamer cette récompense.</p><div class="modal-actions"><button class="btn outline" data-action="close">Retour</button><button class="btn danger" data-confirm-mission-cancel="'+d.adminMissionCancel+'">Annuler le défi</button></div>');return}if(d.confirmMissionCancel){action('admin-mission-cancel',{mission:d.confirmMissionCancel});return}if(d.adminTab){adminTab=d.adminTab;render();return}if(d.adminGrant){adminEdit({grant:d.adminGrant});return}if(d.adminEquip){adminEdit({equip:d.adminEquip});return}if(d.adminBlock!==undefined){let p=adminPlayer();if(!p)return;if(d.adminBlock==='1'){openModal('<h2>Suspendre '+esc(p.name)+' ?</h2><p>Ce joueur ne pourra plus accéder à son compte tant qu’il reste suspendu.</p><div class="modal-actions"><button class="btn outline" data-action="close">Annuler</button><button class="btn danger" data-confirm-block="1">Suspendre</button></div>')}else action('admin-block',{player:p.id,blocked:false});return}if(d.confirmBlock){action('admin-block',{player:adminTarget,blocked:true});return}if(d.adminQuick){let p=adminPlayer();if(!p)return;let options={steps:{steps:p.steps+1000},coins:{coins:p.coins+10000},boosts:{boosts:p.boosts+10},active:{boost:1000},all:{unlock:true},stop:{boost:0}};adminEdit(options[d.adminQuick]);return}
 switch(d.action){
+case 'run-steps':launchSteps();break;
+case 'name-steps':shortcutSettings();break;
+case 'save-name':try{localStorage.setItem('stepzy.shortcut.'+state.code,$('#shortcut-name').value.trim()||defaultShortcut);closeModal();render()}catch{toast('Stockage indisponible')}break;
+
 case 'show-steps':document.querySelector('.sync-panel')?.scrollIntoView({block:'center',behavior:'smooth'});break;
 case 'device-start':deviceConsent();break;
 case 'device-allow':closeModal();deviceSend('ask');break;
