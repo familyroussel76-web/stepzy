@@ -7,6 +7,15 @@ Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{headers});
  const err=(error:string,status:number)=>Response.json({error},{headers,status});
  if(!["GET","POST"].includes(req.method))return err("Méthode refusée",405);
+ // Only the shared club shortcut is visible before sign-in.
+ if(req.method==="GET" && new URL(req.url).searchParams.get("install")==="1"){
+   try{
+     const [club]=await pool.unsafe("SELECT data FROM stepzy.settings WHERE id='shortcut13'");
+     const value=club?.data;
+     const shortcutURL=typeof value==="string" && /^https:\/\/www\.icloud\.com\/shortcuts\/[a-f0-9]{32}$/i.test(value)?value:"";
+     return Response.json({shortcutURL},{headers});
+   }catch{return err("Installation indisponible",503)}
+ }
  const authorization=req.headers.get("authorization")||"";
  if(!authorization.startsWith("Bearer "))return err("Connexion requise",401);
  try{

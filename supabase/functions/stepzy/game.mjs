@@ -1,4 +1,36 @@
 import { catalog, collectibles, defaultSettings, fresh, normalize, int, name, gender, fail, price, equip, purchase, playerView, adminChange, syncHealth, motionSteps } from "./stepzy-game.mjs";
+const paris = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'});
+export function raceView(r,now){
+  const today=paris.format(now);
+  if(r.mode==='daily' && r.date!==today)return {...r,progress:0,won:false,duplicate:false};
+  return {...r,expired:!!r.end && now>r.end && !r.won};
+}
+export function scoreRaces(s,now=Date.now()){
+  const today=paris.format(now);
+  if(s.day!==today)return;
+  for(const r of s.races||[]){
+    if(r.mode==='daily'){
+      if(r.date!==today)Object.assign(r,{date:today,won:false,duplicate:false});
+      if(r.won)continue;
+      r.progress=s.steps;
+    }else{
+      if(r.won||now>r.end)continue;
+      if(!r.end){
+        const end=now+r.minutes*60000;
+        if(paris.format(end)!==today)continue;
+        r.end=end;
+        r.base=Math.max(s.steps,s.healthHighDay===today?s.healthHigh:0);
+      }
+      r.progress=Math.max(0,s.steps-r.base);
+    }
+    if(r.progress>=r.target){
+      r.won=true;
+      r.duplicate=s.inventory.includes(r.item);
+      if(!r.duplicate)s.inventory.push(r.item);
+      s.coins+=r.reward+(r.duplicate?r.value:0);
+    }
+  }
+}
 async function game(req, userId, execute) {
   const db = () => ({ batch: async (items) => {
     const results = [];
@@ -35,13 +67,14 @@ async function game(req, userId, execute) {
   function code() {
     return "SZ-" + crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase();
   }
-  async function mutate(id, fn, allowBlocked = false) {
+  async function mutate(id, fn, allowBlocked = false, sync = false) {
     for (let i = 0; i < 5; i++) {
       const r = await row(id);
       if (!r) fail("Compte introuvable.", 404);
       if (r.blocked && !allowBlocked) fail("Ce compte est suspendu.", 403);
       const s = data(r);
       let result = fn(s);
+      if(sync)scoreRaces(s);
       let u = await q("UPDATE players SET data=?,rev=rev+1,updated=? WHERE id=? AND rev=?", JSON.stringify(s), Date.now(), id, r.rev).run();
       if (u.meta.changes === 1) return result;
     }
@@ -78,10 +111,13 @@ async function game(req, userId, execute) {
     }
     const c = await config(), linked = await one("SELECT provider FROM step_sync_tokens WHERE player=?", id);
     let result = { registered: true, admin: isAdmin, profile: { ...data(r), code: r.code }, friends, requests, duels: await duelViews(id), missions: await myMissions(id, data(r).lifetime), syncConnected: !!linked, syncProvider: linked?.provider || null, economy: { rate: c.rate }, catalog: catalog.map((i) => ({ ...i, cost: price(i, c) })) };
+    result.races=(result.profile.races||[]).map(r=>raceView(r,Date.now()));
+    result.serverNow=Date.now();
     result.shortcutURL=(await one("SELECT data FROM settings WHERE id='shortcut13'"))?.data||"";
     if (isAdmin && includeAdmin) {
       let pp = await all("SELECT * FROM players ORDER BY created DESC LIMIT 500");
       result.players = pp.map((p) => ({ id: p.id, code: p.code, blocked: !!p.blocked, ...data(p) }));
+      result.adminRaces=result.players.flatMap(p=>(p.races||[]).map(r=>({...raceView(r,Date.now()),player:p.id,who:p.name})));
       result.ownId = id;
       result.adminMissions = await ownerMissions();
     }
@@ -112,7 +148,7 @@ async function game(req, userId, execute) {
     const linked = await one("SELECT player,provider FROM step_sync_tokens WHERE token_hash=?", await tokenHash(token));
     if (!linked || linked.provider !== (b.action === "android-sync" ? "android" : "apple")) fail("Cl\xE9 de synchronisation inconnue, r\xE9voqu\xE9e ou incompatible.", 401);
     const c = await config();
-    const result = await mutate(linked.player, (s) => syncHealth(s, b.total, b.date, c, Date.now(), linked.provider === "android" ? "android-health" : "apple-shortcuts"));
+    const result = await mutate(linked.player, (s) => syncHealth(s, b.total, b.date, c, Date.now(), linked.provider === "android" ? "android-health" : "apple-shortcuts"),false,true);
     await finishDuels(linked.player);
     return json({ ok: true, steps: result.steps, newSteps: result.delta, coinsEarned: result.gain, message: "Pas synchronis\xE9s." });
   }
@@ -161,7 +197,7 @@ async function game(req, userId, execute) {
           const result=await mutate(id,s=>{
             if(b.total<s.steps)fail("Ce total est inférieur au score déjà enregistré. Vérifie Santé.");
             return syncHealth(s,b.total,b.date,c,Date.now(),"apple-shortcuts")
-          });
+          },false,true);
           await finishDuels(id);
           message=result.delta?"Pas synchronisés !":"Total déjà à jour.";
           break;
@@ -182,7 +218,7 @@ async function game(req, userId, execute) {
           break;
         case "motion": {
           let n = int(b.n, 1, 100);
-          let gain = await mutate(id, (s) => motionSteps(s, n, c));
+          let gain = await mutate(id, (s) => motionSteps(s, n, c),false,true);
           await finishDuels(id);
           message = "+" + n + " pas \xB7 +" + gain + " pi\xE8ces";
           break;
@@ -303,13 +339,35 @@ async function game(req, userId, execute) {
           message = "\u{1F381} +" + m.reward + " pi\xE8ces !";
           break;
         }
+        case "admin-race-remove": {
+          if(!isAdmin)fail("Accès refusé.",403);
+          await mutate(b.player,s=>{s.races=(s.races||[]).filter(r=>r.id!==b.race)},true);
+          message="Défi retiré.";
+          break;
+        }
         case "admin-mission-send": {
           if (!isAdmin) fail("R\xE9serv\xE9 au propri\xE9taire.", 403);
           if (typeof b.title !== "string" || b.title.trim().length < 2 || b.title.trim().length > 60) fail("Nom du d\xE9fi : 2 \xE0 60 caract\xE8res.");
-          let target = int(b.target, 100, 1e7), reward = int(b.reward, 0, 1e6);
+          let target = int(b.target, b.mode && b.mode!=="classic"?1:100, 1e7), reward = int(b.reward, 0, 1e6);
           let recipients = b.player === "all" ? await all("SELECT * FROM players WHERE blocked=0 LIMIT 500") : await all("SELECT * FROM players WHERE id=? AND blocked=0", b.player);
           if (!recipients.length) fail("Aucun joueur actif.");
           let now = Date.now();
+          if(b.mode && b.mode!=='classic'){
+            if(!['daily','timer'].includes(b.mode))fail("Mode inconnu.");
+            const item=collectibles.find(x=>x.id===b.item);
+            if(!item||['black','forest','skate'].includes(item.id))fail("Choisis un article.");
+            const minutes=b.mode==='timer'?int(b.minutes,1,720):0;
+            int(target,1,100000);
+            for(const p of recipients)await mutate(p.id,s=>{
+              const rows=s.races||[];
+              const live=rows.filter(r=>r.mode==='daily'||(!r.won&&!(now>r.end)));
+              if(live.length>=20)fail("Limite de 20 défis actifs par joueur. Retire un défi.");
+              const old=rows.filter(r=>!live.includes(r)).slice(-10);
+              s.races=[...old,...live,{id:crypto.randomUUID(),title:b.title.trim(),target,reward,item:item.id,value:price(item,c),minutes,mode:b.mode,progress:0}];
+            });
+            message="Défi envoyé à "+recipients.length+" joueur(s).";
+            break;
+          }
           for (let i = 0; i < recipients.length; i += 75) await db().batch(recipients.slice(i, i + 75).map((p) => q("INSERT INTO missions (id,player,title,target,reward,start,created) VALUES(?,?,?,?,?,?,?)", crypto.randomUUID(), p.id, b.title.trim(), target, reward, data(p).lifetime, now)));
           message = "D\xE9fi envoy\xE9 \xE0 " + recipients.length + " joueur(s) !";
           break;
