@@ -78,6 +78,7 @@ async function game(req, userId, execute) {
     }
     const c = await config(), linked = await one("SELECT provider FROM step_sync_tokens WHERE player=?", id);
     let result = { registered: true, admin: isAdmin, profile: { ...data(r), code: r.code }, friends, requests, duels: await duelViews(id), missions: await myMissions(id, data(r).lifetime), syncConnected: !!linked, syncProvider: linked?.provider || null, economy: { rate: c.rate }, catalog: catalog.map((i) => ({ ...i, cost: price(i, c) })) };
+    result.shortcutURL=(await one("SELECT data FROM settings WHERE id='shortcut13'"))?.data||"";
     if (isAdmin && includeAdmin) {
       let pp = await all("SELECT * FROM players ORDER BY created DESC LIMIT 500");
       result.players = pp.map((p) => ({ id: p.id, code: p.code, blocked: !!p.blocked, ...data(p) }));
@@ -147,6 +148,24 @@ async function game(req, userId, execute) {
       if (me.blocked && !isAdmin) fail("Compte suspendu.", 403);
       const c = await config();
       switch (b.action) {
+        case "club-shortcut": {
+          if(!isAdmin)fail("Accès réservé à l’administrateur.",403);
+          const link=b.link;
+          if(typeof link!=="string"||(link!==""&&!/^https:\/\/www\.icloud\.com\/shortcuts\/[a-f0-9]{32}$/i.test(link)))fail("Lien iCloud invalide.");
+          await q("INSERT INTO settings (id,data) VALUES ('shortcut13',?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",link).run();
+          message=link?"Lien publié pour le club.":"Lien retiré.";
+          break;
+        }
+        case "apple-return": {
+          if(b.consent!==true||b.player!==me.code)fail("Vérifie le compte connecté.",403);
+          const result=await mutate(id,s=>{
+            if(b.total<s.steps)fail("Ce total est inférieur au score déjà enregistré. Vérifie Santé.");
+            return syncHealth(s,b.total,b.date,c,Date.now(),"apple-shortcuts")
+          });
+          await finishDuels(id);
+          message=result.delta?"Pas synchronisés !":"Total déjà à jour.";
+          break;
+        }
         case "profile":
           await mutate(id, (s) => {
             s.name = name(b.name);
