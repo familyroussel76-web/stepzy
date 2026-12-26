@@ -6,6 +6,7 @@ targets:
     deploymentTarget: "16.0"
     sources:
       - ios/Stepzy.swift
+      - ios/Assets.xcassets
       - path: docs
         type: folder
         buildPhase: resources
@@ -14,8 +15,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: fr.stepzy.club
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "0.8.0"
-        CURRENT_PROJECT_VERSION: "8"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "1.8.0"
+        CURRENT_PROJECT_VERSION: "18"
     info:
       path: ios/Info.plist
       properties:

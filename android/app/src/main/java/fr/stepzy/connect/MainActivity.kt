@@ -41,6 +41,15 @@ class MainActivity : ComponentActivity() {
         val owner=m.optString("owner")
         val p=Sync.prefs(this)
         when(m.optString("op")){
+            "invite" -> {
+                val token=m.optString("token")
+                if(!Regex("SZ-[A-F0-9]{12}[.][a-f0-9]{32}").matches(token))return
+                val share=android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type="text/plain"
+                    putExtra(android.content.Intent.EXTRA_TEXT,"Rejoins-moi dans Stepzy ! https://familyroussel76-web.github.io/stepzy/#ami="+token)
+                }
+                startActivity(android.content.Intent.createChooser(share,"Inviter un ami"))
+            }
             "ask" -> {
                 if(!Sync.available(this)){report("Installe ou mets à jour Santé Connect.");return}
                 waiting=owner
@@ -70,7 +79,16 @@ class MainActivity : ComponentActivity() {
         web=WebView(this)
         web.settings.apply { javaScriptEnabled=true;domStorageEnabled=true;allowFileAccess=false;allowContentAccess=false }
         web.webViewClient=object:WebViewClient(){
-            override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest)=request.url.toString()!="https://appassets.androidplatform.net/assets/index.html"
+            override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest):Boolean {
+                val uri=request.url
+                if(request.isForMainFrame && request.hasGesture() && uri.scheme=="https" &&
+                    ((uri.host=="wa.me" && uri.path=="/") ||
+                    (uri.host=="familyroussel76-web.github.io" && uri.path=="/stepzy/installer.html"))){
+                    try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,uri)) }
+                    catch(e:android.content.ActivityNotFoundException){report("Copie le lien pour le partager.")}
+                }
+                return uri.toString()!="https://appassets.androidplatform.net/assets/index.html"
+            }
             override fun shouldInterceptRequest(view:WebView,request:WebResourceRequest):WebResourceResponse? {
                 return assetsLoader.shouldInterceptRequest(request.url)
             }

@@ -12,13 +12,23 @@ function deviceStatus(active,note,updated){
  if(updated)setTimeout(()=>refresh(true),400);
 }
 function devicePanel(status){
- return '<div class="sync-panel"><strong>Mes pas · '+(iosSteps?'Apple Santé':'Santé Connect')+'</strong><p>'+esc(deviceNote||status)+'</p><div class="sync-buttons">'+
- (deviceLinked?'<button class="btn primary" data-action="device-now">Actualiser mes pas</button><button class="btn outline" data-action="device-stop">Arrêter</button>':'<button class="btn primary" data-action="device-start">Connecter mes pas</button>')+'</div></div>';
+ const details=deviceLinked?'<button class="btn primary" data-action="device-now">Actualiser mes pas</button><button class="btn outline" data-action="device-stop">Arrêter</button>':'<button class="btn primary" data-action="device-allow">Connecter mes pas</button>';
+ return '<div class="sync-panel"><strong>👟 '+(iosSteps?'Apple Santé':'Santé Connect')+'</strong><p>'+esc(deviceNote||status)+'</p>'+(deviceLinked?'':permissionText())+'<div class="sync-buttons">'+details+'</div></div>'
+}
+function permissionText(){
+ return '<p>Avec un adulte, autorise la lecture de tes pas. Stepzy envoie la date et ton total du jour à ton compte, même en arrière-plan si possible. Tes amis voient ton score. Tu peux arrêter ici.</p>'+(snapshot.syncConnected?'<p>La connexion précédente sera remplacée.</p>':'')
 }
 function deviceConsent(){
- openModal('<h2>Mes pas dans Stepzy</h2><p>Stepzy lira uniquement tes pas et enverra la date et le total du jour à ton compte, même en arrière-plan lorsque le téléphone le permet. Tes amis acceptés pourront voir ton score. Tu peux arrêter depuis l’accueil.</p>'+
- (snapshot.syncConnected?'<p>La connexion précédente sera remplacée.</p>':'')+
- '<button class="btn primary full" data-action="device-allow">Autoriser mes pas</button><button class="btn outline full" data-action="close">Plus tard</button>');
+ openModal('<h2>On compte tes pas ?</h2>'+permissionText()+'<button class="btn primary full" data-action="device-allow">Connecter mes pas</button><button class="btn outline full" data-action="close">Plus tard</button>')
+}
+const seenDevices=new Set();
+function firstWalk(s){
+ if(!deviceSteps||!s.registered||s.blocked||s.syncConnected||deviceLinked||modal.open)return;
+ const key='stepzy.walk17.'+s.profile.code;
+ if(seenDevices.has(key))return;
+ seenDevices.add(key);
+ try{if(window.localStorage.getItem(key))return;window.localStorage.setItem(key,'1')}catch{}
+ deviceConsent()
 }
 function deviceReady(owner){
  if(!owner||owner!==deviceOwner||!snapshot?.registered)return;

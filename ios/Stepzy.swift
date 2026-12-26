@@ -64,6 +64,13 @@ class App: UIResponder, UIApplicationDelegate, WKScriptMessageHandler, WKNavigat
         guard message.frameInfo.isMainFrame,let m = message.body as? [String:String],let owner = m["owner"] else{return}
         loaded = true
         switch m["op"] {
+        case "invite":
+            guard let token=m["token"], token.range(of:"^SZ-[A-F0-9]{12}[.][a-f0-9]{32}$",options:.regularExpression) != nil,
+                  let url=URL(string:"https://familyroussel76-web.github.io/stepzy/#ami="+token),
+                  let vc=window?.rootViewController else{return}
+            let share=UIActivityViewController(activityItems:["Rejoins-moi dans Stepzy !",url],applicationActivities:nil)
+            share.popoverPresentationController?.sourceView=vc.view
+            vc.present(share,animated:true)
         case "ask":
             guard HKHealthStore.isHealthDataAvailable() else{report("Santé indisponible sur cet appareil.");return}
             pending = owner

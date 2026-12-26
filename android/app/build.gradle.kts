@@ -9,8 +9,8 @@ android {
         applicationId = "fr.stepzy.club"
         minSdk = 28
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.8-test"
+        versionCode = 18
+        versionName = "1.8-test"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
